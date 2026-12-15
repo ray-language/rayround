@@ -29,7 +29,8 @@ tema claro u oscuro según el sistema.
 - **Sigue funcionando en segundo plano** y con la pantalla bloqueada (ver «Cómo» abajo).
 - **En la pantalla de bloqueo** y en el Centro de Control: «Round 3 de 12», «Descanso ·
   siguiente: round 4», con la barra de la fase, y los botones del sistema (y los de los
-  auriculares) pausan, siguen, saltan de fase o terminan.
+  auriculares) pausan, siguen, saltan de fase o terminan. **En iOS, con la música de otra app
+  sonando, los controles que salen son los de esa app** (ver «Cómo» abajo).
 - **Preajustes**: boxeo profesional (12 × 3:00 / 1:00), amateur (3 × 3:00 / 1:00), femenino
   (10 × 2:00 / 1:00), MMA (5 × 5:00 / 1:00), Muay Thai (5 × 3:00 / 2:00) y saco/HIIT
   (10 × 2:00 / 0:30). Los ajustes se recuerdan.
@@ -84,6 +85,10 @@ desde 0,5 s antes hasta 0,5 s después, sin soltarlo entre los bips de una cuent
 volumen a 0 no baja nada. Hay que regenerar los proyectos móviles (`make bundle-ios`,
 `make bundle-android`) si se crearon con una versión anterior.
 
+El precio, en iOS: con Spotify sonando, la pantalla de bloqueo enseña los controles de Spotify y no
+los de RayRound. Las alertas no dependen de ellos. Con la sesión exclusiva se cortaría la música,
+así que se prefiere mezclar; lo que falta es una Live Activity, que raylang aún no ofrece (#609).
+
 **La página solo pinta**: pregunta el estado cada 250 ms mientras está en pantalla y mueve el
 reloj entre respuestas con `requestAnimationFrame`. En segundo plano sus temporizadores se
 congelan; el del programa, no.
@@ -119,7 +124,8 @@ al stderr del programa (`op: log`), que `xcrun simctl launch --console-pty` mues
 | Emulador de Android | **verificado** (probado a mano; anotado el 21 oct 2026): APK de depuración de `make android-apk` |
 | Android real | **sin probar** |
 | iPhone real (iPhone 12) | **en prueba** (17 oct 2026, raylang 1.27.64): instalada desde Xcode, funciona; el equipo de firma va en `RayRound-ios/App.xcconfig` |
-| Pantalla de bloqueo, auriculares | **sin probar** |
+| Pantalla de bloqueo | iPhone 17 Pro con Spotify sonando (14 dic 2026): salen los controles de **Spotify**, no los de RayRound (#609, #610); sin otra app sonando y en Android, **sin probar** |
+| Botones de los auriculares | **sin probar** |
 | Bajar la música de otras apps | **verificado** en el iPhone 17 Pro (14 dic 2026, raylang 1.27.135); Android **sin probar** |
 | Arranque sin destello blanco con el tema oscuro de la app | **verificado** en el simulador de iOS 26.5 con el sistema en claro (14 dic 2026); Android **sin probar** |
 
@@ -136,6 +142,13 @@ En `findings/open/rayround-1.27.64.md` del directorio de las apps:
    seleccionables (#187). ray-elements 0.6.0 los trae todos (`ray-ring-progress`,
    `format="duration"`, `ray-step-dots`, `size` con cualquier longitud, `ray-radio-card`), 0.7.0
    deja anunciar los puntos en español (`value-text`), y la app los usa.
+
+En `findings/open/rayround-1.27.135.md`:
+
+1. **#609 [E]**: una app de iOS no puede mostrar una Live Activity (Dynamic Island y pantalla de
+   bloqueo).
+2. **#610 [D]**: `std/media` no avisa de que con `audio_session = "playback_mix"` otra app se queda
+   con Now Playing en iOS.
 
 Descartado: `ray_doc` parecía no conocer `std/media`, pero era el servidor MCP, que seguía siendo
 el de una versión anterior al módulo; reconectado, lo documenta.
