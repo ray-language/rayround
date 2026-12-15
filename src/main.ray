@@ -58,7 +58,8 @@ fn main() -> int {
     o.min_width = 320;
     o.min_height = 560;
     o.autosave = "rayround.main";
-    o.background = "#1a1b1e";
+    // Until the page paints: the same color as the launch screen ([ios] background).
+    o.background = "#141414";
     let window = match (ui.open_with(APP_NAME, url, o)) {
         Result.Ok(w) => w,
         Result.Err(e) => {

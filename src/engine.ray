@@ -12,6 +12,9 @@
 // written time minus what is still queued (`audio.played_ms`). Without a device (a test
 // machine with no sound card) the chunks are paced by the wall clock instead.
 //
+// Other apps keep playing (`audio_session = "playback_mix"` in ray.toml): since this stream never
+// stops, their volume drops (`audio.duck_others`) only around the sounds, not for the session.
+//
 // The lock screen (std/media) shows the phase, the round and the time left; it is published
 // when the phase or the state changes, and the system moves the position on by itself.
 
@@ -58,6 +61,13 @@ const CHUNK_MS: int = 20;
 
 const LATENCY_MS: int = 150;
 
+/// Other apps' volume drops this long before a cue and comes back this long after the last sound
+/// (which is still in the device queue when its final chunk is written). Together they span the
+/// gap between countdown beeps, so the music does not pump up and down on every second.
+const DUCK_LEAD_MS: int = 500;
+
+const DUCK_HOLD_MS: int = 500;
+
 pub struct Voice {
     sound: int,
     pos: int,
@@ -78,6 +88,9 @@ pub struct State {
     /// Frames written since the device was opened, and when (for pacing without a device).
     written: int,
     opened_at: int,
+    /// Whether other apps are ducked, and the frames written since a sound last needed it.
+    ducked: bool,
+    quiet: int,
     error: string,
     artwork: bytes,
     shown: string,
@@ -167,12 +180,51 @@ fn open_output(s: State) {
     s.opened_at = time.monotonic();
 }
 
+/// Whether a sound is playing or about to: what other apps' volume should drop for.
+pub fn needs_duck(s: State) -> bool {
+    if (s.volume == 0) {
+        return false;
+    }
+    if (s.voices.len() > 0) {
+        return true;
+    }
+    (s.status == "running" || s.status == "done")
+        && s.next_cue < s.cues.len()
+        && s.cues[s.next_cue].at_ms - frames_to_ms(s.t) <= DUCK_LEAD_MS
+}
+
+fn set_duck(s: State, on: bool) {
+    if (s.ducked == on) {
+        return;
+    }
+    // Set even on an error (a call holds the audio focus): the next sound tries again, not the
+    // next chunk.
+    s.ducked = on;
+    if let Result.Err(e) = audio.duck_others(on) {
+        eprint("rayround: duck: " + e);
+    }
+}
+
+/// Ducks or restores other apps for the chunk of `frames` about to be written.
+fn update_duck(s: State, frames: int) {
+    if (needs_duck(s)) {
+        s.quiet = 0;
+        set_duck(s, true);
+    } else if (s.ducked) {
+        s.quiet = s.quiet + frames;
+        if (s.quiet > ms_to_frames(DUCK_HOLD_MS)) {
+            set_duck(s, false);
+        }
+    }
+}
+
 fn close_output(s: State) {
     if (s.handle != 0) {
         let _d = audio.drain(s.handle);
         close(s.handle);
         s.handle = 0;
     }
+    set_duck(s, false);
 }
 
 /// Discards what is queued (with the device's short fade) and closes: a stop cuts at once.
@@ -182,6 +234,7 @@ fn cut_output(s: State) {
         close(s.handle);
         s.handle = 0;
     }
+    set_duck(s, false);
 }
 
 /// Drops what is queued (with the device's short fade) so the next chunk sounds at once: a skip
@@ -339,6 +392,9 @@ pub fn render(s: State, frames: int) -> bytes {
 /// Writes one chunk to the device, or waits its duration where there is none.
 fn write_chunk(s: State) {
     let frames = ms_to_frames(CHUNK_MS);
+    if (s.handle != 0) {
+        update_duck(s, frames);
+    }
     let pcm = render(s, frames);
     if (s.handle != 0) {
         match (audio.write(s.handle, pcm)) {
@@ -346,6 +402,7 @@ fn write_chunk(s: State) {
             Result.Err(e) => {
                 s.error = "audio: " + e;
                 s.handle = 0;
+                set_duck(s, false);
             },
         }
     } else {
@@ -416,6 +473,8 @@ pub fn new_state(artwork: bytes) -> State {
         handle: 0,
         written: 0,
         opened_at: 0,
+        ducked: false,
+        quiet: 0,
         error: "",
         artwork: artwork,
         shown: "",

@@ -94,6 +94,31 @@ fn cues_sound_on_their_frame() {
 }
 
 @test
+fn other_apps_are_ducked_only_around_the_sounds() {
+    let s = engine.new_state(b"");
+    assert(!engine.needs_duck(s));
+    // One 60 s round, the first bell after a 2 s countdown, the warning 10 s before the end.
+    engine.apply(
+        s,
+        engine.Cmd.Start(plan.Config { rounds: 1, round_s: 60, rest_s: 0, prep_s: 2, warn_s: 10 })
+    );
+    assert(engine.needs_duck(s));
+    // Mid-round, with the bell rung out, the music is back.
+    run_for(s, 20000);
+    assert(!engine.needs_duck(s));
+    // Just before the warning (at 52 s) it drops again, unless RayRound is muted or paused.
+    run_for(s, 31400);
+    assert(!engine.needs_duck(s));
+    run_for(s, 200);
+    assert(engine.needs_duck(s));
+    engine.apply(s, engine.Cmd.Volume(0));
+    assert(!engine.needs_duck(s));
+    engine.apply(s, engine.Cmd.Volume(80));
+    engine.apply(s, engine.Cmd.Pause);
+    assert(!engine.needs_duck(s));
+}
+
+@test
 fn the_actor_runs_on_the_audio_clock() {
     let cmds: Channel<engine.Cmd> = Channel.bounded(64);
     let _e = spawn(fn() {

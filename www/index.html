@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>RayRound</title>
+<script>
+  // The theme chosen in the app, before the first paint: ray-elements restores it too, but only
+  // once its modules have loaded, and a dark page would start white on a phone in light mode.
+  try {
+    const theme = localStorage.getItem('ray-elements:theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+  } catch {}
+</script>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="/node_modules/@raylang/elements/tokens.css">
 <link rel="stylesheet" href="/node_modules/@raylang/elements/base.css">

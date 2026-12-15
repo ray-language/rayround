@@ -71,12 +71,18 @@ scripts/          el icono, la demo y los WAV
 (silencio entre sonidos) con `std/audio`; `audio.write` aparca la fibra mientras el dispositivo
 está lleno, y el tiempo de la sesión avanza con las muestras escritas. Cada sonido cae en su
 muestra exacta y nada deriva. Ese flujo continuo es lo que mantiene viva la app en segundo plano:
-con `[ios] background_audio` (sesión `playback`) y `[android] background_audio` (servicio en primer
+con `[ios] background_audio` y `[android] background_audio` (servicio en primer
 plano), el sistema no la suspende mientras suena, y en pausa sigue escribiendo silencio por lo
 mismo. Sin sesión, la salida se cierra y el teléfono puede suspender la app. El tiempo que se
 muestra es lo escrito menos lo que sigue en la cola (`audio.played_ms`), y al saltar de fase o
 seguir tras una pausa la cola se vacía (`audio.flush`) para que el cambio suene y se vea al
 instante.
+
+**La música de otras apps sigue sonando.** En iOS la sesión es `audio_session = "playback_mix"`, y el
+motor llama a `audio.duck_others` para bajar el volumen de las demás solo alrededor de cada sonido:
+desde 0,5 s antes hasta 0,5 s después, sin soltarlo entre los bips de una cuenta atrás. Con el
+volumen a 0 no baja nada. Hay que regenerar los proyectos móviles (`make bundle-ios`,
+`make bundle-android`) si se crearon con una versión anterior.
 
 **La página solo pinta**: pregunta el estado cada 250 ms mientras está en pantalla y mueve el
 reloj entre respuestas con `requestAnimationFrame`. En segundo plano sus temporizadores se
@@ -85,7 +91,7 @@ congelan; el del programa, no.
 ## Uso
 
 ```bash
-make test          # 15 tests: el plan, los sonidos, el motor (a mano y como actor), el protocolo
+make test          # 16 tests: el plan, los sonidos, el motor (a mano y como actor), el protocolo
 make test-native   # los mismos, como binarios nativos
 make check-page    # el comprobador de ray-elements sobre www/
 make run           # ventana de escritorio
@@ -106,7 +112,7 @@ al stderr del programa (`op: log`), que `xcrun simctl launch --console-pty` mues
 
 | Qué | Estado |
 |---|---|
-| Plan de la sesión, sonidos, motor, protocolo | **15 tests** en VM y en nativo (raylang 1.27.63 y 1.27.64) |
+| Plan de la sesión, sonidos, motor, protocolo | **16 tests** en VM y en nativo (raylang 1.27.135) |
 | Audio real en el Mac (CoreAudio) | **verificado** (17 oct 2026, raylang 1.27.63): `make demo` con `RAY_AUDIO_TRACE=1`: `gaps 0`, `fade-outs 1`; el reloj mostrado va ~0,3 s por detrás del de pared (la cola del dispositivo) |
 | Página | `make check-page` sin errores ni avisos; vista en Chrome (tema claro y oscuro, todas las fases, el panel de ajustes) |
 | Simulador de iOS (iPhone 17 Pro, iOS 26.5) | **verificado**: la página carga en el webview de la shell, una sesión corre (cuenta atrás → round), y tras 20 s con otra app delante vuelve con el reloj donde debía (0:32 = 5 + 20 + 7) |
@@ -114,6 +120,8 @@ al stderr del programa (`op: log`), que `xcrun simctl launch --console-pty` mues
 | Android real | **sin probar** |
 | iPhone real (iPhone 12) | **en prueba** (17 oct 2026, raylang 1.27.64): instalada desde Xcode, funciona; el equipo de firma va en `RayRound-ios/App.xcconfig` |
 | Pantalla de bloqueo, auriculares | **sin probar** |
+| Bajar la música de otras apps | **verificado** en el iPhone 17 Pro (14 dic 2026, raylang 1.27.135); Android **sin probar** |
+| Arranque sin destello blanco con el tema oscuro de la app | **verificado** en el simulador de iOS 26.5 con el sistema en claro (14 dic 2026); Android **sin probar** |
 
 ## Hallazgos de dogfood
 
